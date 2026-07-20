@@ -1,0 +1,50 @@
+spring:
+  application:
+    name: InvestmentAI
+
+ai:
+
+  provider: openai
+
+  enabled: true
+  cache-enabled: true
+  stream-enabled: false
+
+  log-requests: false
+  log-responses: false
+  track-usage: true
+
+  temperature: 0.3
+  max-tokens: 4096
+
+  connection-timeout: 30
+  read-timeout: 120
+
+  retry-count: 3
+  retry-delay: 1000
+
+  requests-per-minute: 60
+
+  openai:
+    enabled: true
+    base-url: https://api.openai.com
+    api-key: ${OPENAI_API_KEY}
+    model: gpt-5.5
+
+  gemini:
+    enabled: true
+    base-url: https://generativelanguage.googleapis.com
+    api-key: ${GEMINI_API_KEY}
+    model: gemini-2.5-pro
+
+  claude:
+    enabled: true
+    base-url: https://api.anthropic.com
+    api-key: ${CLAUDE_API_KEY}
+    model: claude-sonnet-4
+
+  ollama:
+    enabled: true
+    base-url: http://localhost:11434
+    api-key:
+    model: llama3.1
