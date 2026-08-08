@@ -48,3 +48,13 @@ ai:
     base-url: http://localhost:11434
     api-key:
     model: llama3.1
+
+company:
+  default-country: US
+  default-exchange: NASDAQ
+
+  refresh-enabled: true
+
+  refresh-cron: "0 0 2 * * *"
+
+  cache-ttl: 3600
