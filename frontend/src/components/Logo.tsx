@@ -15,7 +15,7 @@ export function Logo({ size = 'md' }: { size?: 'sm' | 'md' | 'lg' }) {
         <path d="M20 18.5V25.5" stroke="#59a4ff" strokeWidth="2" strokeLinecap="round" />
         <circle cx="20" cy="16" r="1.8" fill="#59a4ff" />
       </svg>
-      <span className={`font-serif font-semibold tracking-tight text-ink-900 ${text}`}>AlphaLens</span>
+      <span className={`font-serif font-semibold tracking-tight text-ink-900 ${text}`}>AlphaLen</span>
     </div>
   );
 }
