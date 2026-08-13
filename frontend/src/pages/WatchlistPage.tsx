@@ -1,224 +1,233 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Plus, Trash2, Eye, Star } from 'lucide-react';
-import { cn } from '@/lib/utils';
-import { useWatchlist, useAddToWatchlist, useRemoveFromWatchlist, useCompanies } from '@/hooks/useData';
-import { formatCurrency, formatCompactCurrency, formatPercent, getChangeColor } from '@/utils/format';
-import { useToast } from '@/hooks/use-toast';
-import { Card, CardContent } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
-import { Skeleton } from '@/components/ui/skeleton';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-  DialogFooter,
-} from '@/components/ui/dialog';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+import { useState, useEffect } from 'react';
+import { Plus, X, ChevronRight, ArrowRight, RefreshCw } from 'lucide-react';
+import { Navigation } from '@/components/Navigation';
+import { useRouter } from '@/lib/router';
+import { useAuth } from '@/lib/auth';
+import { getChangeSummary } from '@/lib/research';
 
-export default function WatchlistPage() {
-  const navigate = useNavigate();
-  const { data: watchlist, isLoading } = useWatchlist();
-  const { data: companies } = useCompanies();
-  const addMutation = useAddToWatchlist();
-  const removeMutation = useRemoveFromWatchlist();
-  const { toast } = useToast();
-  const [dialogOpen, setDialogOpen] = useState(false);
-  const [selectedCompany, setSelectedCompany] = useState('');
+interface WatchlistItem {
+  id: string;
+  company_name: string;
+  company_ticker: string | null;
+  last_change_summary: string | null;
+  last_updated_at: string;
+  created_at: string;
+}
 
-  const handleAdd = () => {
-    if (!selectedCompany) return;
-    const company = companies?.find((c) => c.id === selectedCompany);
-    if (!company) return;
-    addMutation.mutate({
-      id: `wl_${Date.now()}`,
-      ticker: company.ticker,
-      name: company.name,
-      price: company.price,
-      changePercent: company.changePercent,
-      marketCap: company.marketCap,
-      sector: company.sector,
-      logoColor: company.logoColor,
-      addedAt: new Date().toISOString(),
-    });
-    toast({ title: 'Added to watchlist', description: `${company.ticker} has been added to your watchlist.` });
-    setSelectedCompany('');
-    setDialogOpen(false);
-  };
+function timeAgo(dateStr: string): string {
+  const date = new Date(dateStr);
+  const diff = Date.now() - date.getTime();
+  const hours = Math.floor(diff / (1000 * 60 * 60));
+  const today = new Date();
+  const yesterday = new Date();
+  yesterday.setDate(today.getDate() - 1);
 
-  const handleRemove = (id: string, ticker: string) => {
-    removeMutation.mutate(id);
-    toast({ title: 'Removed from watchlist', description: `${ticker} has been removed from your watchlist.` });
-  };
-
-  if (isLoading) {
-    return (
-      <div className="flex flex-col gap-4">
-        <Skeleton className="h-10 w-48" />
-        <Skeleton className="h-96" />
-      </div>
-    );
+  if (date.toDateString() === today.toDateString()) {
+    if (hours < 1) return 'Just now';
+    if (hours < 2) return '1h ago';
+    return `${hours}h ago`;
   }
+  if (date.toDateString() === yesterday.toDateString()) return 'Yesterday';
+  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+}
+
+export function WatchlistPage() {
+  const { navigate } = useRouter();
+  const { user } = useAuth();
+  const [items, setItems] = useState<WatchlistItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [showAdd, setShowAdd] = useState(false);
+  const [newCompany, setNewCompany] = useState('');
+  const [adding, setAdding] = useState(false);
+
+ useEffect(() => {
+  setItems([]);
+  setLoading(false);
+}, []);
+
+  const handleAdd = async (e: React.FormEvent) => {
+  e.preventDefault();
+
+  if (!newCompany.trim()) return;
+
+  setAdding(true);
+
+  await new Promise((resolve) => setTimeout(resolve, 300));
+
+  const now = new Date().toISOString();
+
+  const newItem: WatchlistItem = {
+    id: crypto.randomUUID(),
+    company_name: newCompany.trim(),
+    company_ticker: null,
+    last_change_summary: getChangeSummary(newCompany.trim()),
+    last_updated_at: now,
+    created_at: now,
+  };
+
+  setItems((current) => [newItem, ...current]);
+  setNewCompany('');
+  setShowAdd(false);
+  setAdding(false);
+};
+
+  const handleRemove = (id: string) => {
+  setItems((current) => current.filter((item) => item.id !== id));
+};
+
+  const handleRefresh = async (id: string, companyName: string) => {
+  const now = new Date().toISOString();
+
+  setItems((current) =>
+    current.map((item) =>
+      item.id === id
+        ? {
+            ...item,
+            last_updated_at: now,
+            last_change_summary: getChangeSummary(companyName),
+          }
+        : item
+    )
+  );
+};
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-2xl font-bold">Watchlist</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Track companies you're monitoring
-          </p>
-        </div>
-        <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-          <DialogTrigger asChild>
-            <Button>
-              <Plus className="mr-2 h-4 w-4" />
-              Add Company
-            </Button>
-          </DialogTrigger>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Add to Watchlist</DialogTitle>
-            </DialogHeader>
-            <Select value={selectedCompany} onValueChange={setSelectedCompany}>
-              <SelectTrigger>
-                <SelectValue placeholder="Select a company..." />
-              </SelectTrigger>
-              <SelectContent>
-                {(companies ?? []).map((c) => (
-                  <SelectItem key={c.id} value={c.id}>
-                    {c.ticker} — {c.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <DialogFooter>
-              <Button variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>
-              <Button onClick={handleAdd} disabled={!selectedCompany}>Add</Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-      </div>
+    <div className="min-h-screen bg-ink-50">
+      <Navigation />
 
-      {(watchlist ?? []).length === 0 ? (
-        <div className="flex flex-col items-center justify-center gap-4 py-20">
-          <Star className="h-12 w-12 text-muted-foreground" />
-          <p className="text-sm text-muted-foreground">Your watchlist is empty. Add companies to start tracking them.</p>
+      <div className="mx-auto max-w-3xl px-5 py-10">
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="font-serif text-3xl font-semibold tracking-tight text-ink-900">My Watchlist</h1>
+            <p className="mt-2 text-sm text-ink-500">Companies you're following with recent updates.</p>
+          </div>
+          {items.length > 0 && (
+            <button
+              onClick={() => setShowAdd(true)}
+              className="flex items-center gap-1.5 rounded-xl bg-ink-900 px-4 py-2.5 text-sm font-medium text-white transition-all hover:bg-ink-800"
+            >
+              <Plus className="h-4 w-4" />
+              Add company
+            </button>
+          )}
         </div>
-      ) : (
-        <Card>
-          <CardContent className="p-0">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Company</TableHead>
-                  <TableHead className="text-right">Price</TableHead>
-                  <TableHead className="text-right">Change %</TableHead>
-                  <TableHead className="text-right">Market Cap</TableHead>
-                  <TableHead>Sector</TableHead>
-                  <TableHead className="text-right">Target / Upside</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                <AnimatePresence>
-                  {(watchlist ?? []).map((item) => {
-                    const upside = item.targetPrice
-                      ? ((item.targetPrice - item.price) / item.price) * 100
-                      : null;
-                    return (
-                      <motion.tr
-                        key={item.id}
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        exit={{ opacity: 0 }}
-                        className="border-b"
+
+        {/* Add form */}
+        {showAdd && (
+          <form onSubmit={handleAdd} className="mt-6 flex gap-2 animate-fade-up">
+            <input
+              type="text"
+              value={newCompany}
+              onChange={(e) => setNewCompany(e.target.value)}
+              placeholder="Company name..."
+              autoFocus
+              className="input-field"
+            />
+            <button
+              type="submit"
+              disabled={adding || !newCompany.trim()}
+              className="rounded-xl bg-brand-600 px-5 py-3 text-sm font-medium text-white transition-all hover:bg-brand-700 disabled:opacity-50"
+            >
+              {adding ? 'Adding...' : 'Add'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowAdd(false)}
+              className="rounded-xl border border-ink-200 bg-white px-3 py-3 text-ink-500 transition-colors hover:bg-ink-50"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </form>
+        )}
+
+        {/* Content */}
+        {loading ? (
+          <div className="mt-8 space-y-2">
+            {[1, 2, 3].map((i) => (
+              <div key={i} className="h-16 animate-pulse-soft rounded-xl bg-ink-100" />
+            ))}
+          </div>
+        ) : items.length === 0 ? (
+          <div className="mt-8 rounded-2xl border border-dashed border-ink-200 bg-white px-6 py-16 text-center">
+            <p className="font-serif text-xl font-semibold text-ink-900">Build your watchlist</p>
+            <p className="mt-2 text-sm text-ink-500">Save companies you want to follow.</p>
+            <button
+              onClick={() => setShowAdd(true)}
+              className="mt-6 inline-flex items-center gap-1.5 rounded-xl bg-ink-900 px-5 py-2.5 text-sm font-medium text-white transition-all hover:bg-ink-800"
+            >
+              <Plus className="h-4 w-4" />
+              Add your first company
+            </button>
+          </div>
+        ) : (
+          <>
+            {/* What's Changed section */}
+            <div className="mt-8 animate-fade-up">
+              <h2 className="section-label mb-3">What's Changed?</h2>
+              <div className="overflow-hidden rounded-2xl border border-ink-200 bg-white shadow-soft">
+                {items.map((item, i) => (
+                  <div
+                    key={item.id}
+                    className={`group flex items-center justify-between px-5 py-4 ${
+                      i > 0 ? 'border-t border-ink-100' : ''
+                    }`}
+                  >
+                    <div className="flex-1">
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={() => navigate({ name: 'report', company: item.company_name })}
+                          className="text-sm font-medium text-ink-900 hover:underline"
+                        >
+                          {item.company_name}
+                        </button>
+                        {item.company_ticker && (
+                          <span className="text-xs text-ink-400">{item.company_ticker}</span>
+                        )}
+                      </div>
+                      {item.last_change_summary && (
+                        <p className="mt-0.5 text-xs text-ink-500">{item.last_change_summary}</p>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs text-ink-400">Updated {timeAgo(item.last_updated_at)}</span>
+                      <button
+                        onClick={() => handleRefresh(item.id, item.company_name)}
+                        className="text-ink-300 transition-colors hover:text-brand-500"
+                        title="Check for updates"
                       >
-                        <TableCell>
-                          <div className="flex items-center gap-2">
-                            <Avatar className="h-8 w-8">
-                              <AvatarFallback style={{ backgroundColor: item.logoColor }}>
-                                {item.ticker.slice(0, 2)}
-                              </AvatarFallback>
-                            </Avatar>
-                            <div>
-                              <p className="text-sm font-medium">{item.ticker}</p>
-                              <p className="text-xs text-muted-foreground">{item.name}</p>
-                            </div>
-                          </div>
-                        </TableCell>
-                        <TableCell className="text-right text-sm font-medium">
-                          {formatCurrency(item.price)}
-                        </TableCell>
-                        <TableCell className={cn('text-right text-sm font-medium', getChangeColor(item.changePercent))}>
-                          {formatPercent(item.changePercent, true)}
-                        </TableCell>
-                        <TableCell className="text-right text-sm">
-                          {formatCompactCurrency(item.marketCap)}
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant="outline">{item.sector}</Badge>
-                        </TableCell>
-                        <TableCell className="text-right">
-                          {item.targetPrice && upside !== null ? (
-                            <div className="flex flex-col items-end">
-                              <span className="text-sm font-medium">{formatCurrency(item.targetPrice)}</span>
-                              <span className={cn('text-xs', getChangeColor(upside))}>
-                                {formatPercent(upside, true)}
-                              </span>
-                            </div>
-                          ) : (
-                            <span className="text-xs text-muted-foreground">—</span>
-                          )}
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex items-center justify-end gap-1">
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="h-8 w-8"
-                              onClick={() => navigate(`/research/${item.ticker}`)}
-                            >
-                              <Eye className="h-4 w-4" />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="h-8 w-8 text-destructive"
-                              onClick={() => handleRemove(item.id, item.ticker)}
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
-                          </div>
-                        </TableCell>
-                      </motion.tr>
-                    );
-                  })}
-                </AnimatePresence>
-              </TableBody>
-            </Table>
-          </CardContent>
-        </Card>
-      )}
+                        <RefreshCw className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        onClick={() => handleRemove(item.id)}
+                        className="text-ink-300 transition-colors hover:text-error-500"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Watchlist grid */}
+            <div className="mt-6 grid gap-3 sm:grid-cols-2">
+              {items.map((item) => (
+                <button
+                  key={item.id}
+                  onClick={() => navigate({ name: 'report', company: item.company_name })}
+                  className="group flex items-center justify-between rounded-xl border border-ink-200 bg-white px-4 py-3 text-left transition-all hover:border-ink-300 hover:shadow-soft"
+                >
+                  <div>
+                    <p className="text-sm font-medium text-ink-900">{item.company_name}</p>
+                    <p className="mt-0.5 text-xs text-ink-400">Updated {timeAgo(item.last_updated_at)}</p>
+                  </div>
+                  <ChevronRight className="h-4 w-4 text-ink-300 transition-transform group-hover:translate-x-0.5 group-hover:text-ink-500" />
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+      </div>
     </div>
   );
 }
