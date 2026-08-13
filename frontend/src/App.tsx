@@ -1,79 +1,89 @@
-import { lazy, Suspense, useEffect } from 'react';
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { initAuthFromStorage } from '@/store/authStore';
-import { DashboardLayout } from '@/layouts/DashboardLayout';
-import { PublicOnlyRoute, ProtectedRoute } from '@/components/auth/RouteGuards';
-import { FullPageLoader } from '@/components/shared/FullPageLoader';
-import { Toaster } from '@/components/ui/toaster';
+import { useEffect } from 'react';
+import { AuthProvider, useAuth } from '@/lib/auth';
+import { RouterProvider, useRouter } from '@/lib/router';
 
-const LoginPage = lazy(() => import('@/pages/LoginPage'));
-const DashboardPage = lazy(() => import('@/pages/DashboardPage'));
-const SearchPage = lazy(() => import('@/pages/SearchPage'));
-const WatchlistPage = lazy(() => import('@/pages/WatchlistPage'));
-const ChatPage = lazy(() => import('@/pages/ChatPage'));
-const ResearchPage = lazy(() => import('@/pages/ResearchPage'));
-const AnalyticsPage = lazy(() => import('@/pages/AnalyticsPage'));
-const RiskPage = lazy(() => import('@/pages/RiskPage'));
-const NewsPage = lazy(() => import('@/pages/NewsPage'));
-const MemoPage = lazy(() => import('@/pages/MemoPage'));
-const SettingsPage = lazy(() => import('@/pages/SettingsPage'));
-const ProfilePage = lazy(() => import('@/pages/ProfilePage'));
-const NotificationsPage = lazy(() => import('@/pages/NotificationsPage'));
+import { LandingPage } from '@/pages/LandingPage';
+import { SignupPage } from '@/pages/SignupPage';
+import { LoginPage } from '@/pages/LoginPage';
+import { DashboardPage } from '@/pages/DashboardPage';
+import { ResearchLoadingPage } from '@/pages/ResearchLoadingPage';
+import { ReportPage } from '@/pages/ReportPage';
+import { HistoryPage } from '@/pages/HistoryPage';
+import { WatchlistPage } from '@/pages/WatchlistPage';
 
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      refetchOnWindowFocus: false,
-      retry: 1,
-      staleTime: 60_000,
-    },
-  },
-});
+function AppRoutes() {
+  const { route, navigate } = useRouter();
+  const { user, loading } = useAuth();
 
-export default function App() {
+  const isProtectedRoute =
+    route.name === 'dashboard' ||
+    route.name === 'research' ||
+    route.name === 'report' ||
+    route.name === 'history' ||
+    route.name === 'watchlist';
+
   useEffect(() => {
-    initAuthFromStorage();
-  }, []);
+    if (loading) return;
+    if (isProtectedRoute && !user) {
+      navigate({ name: 'login' });
+    }
+  }, [isProtectedRoute, loading, navigate, user]);
 
+  if (loading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-ink-50">
+        <div className="h-8 w-8 animate-spin rounded-full border-2 border-ink-200 border-t-brand-500" />
+      </div>
+    );
+  }
+
+  if (isProtectedRoute && !user) {
+    return <LoginPage />;
+  }
+
+  switch (route.name) {
+    case 'landing':
+      return <LandingPage />;
+
+    case 'signup':
+      return <SignupPage />;
+
+    case 'login':
+      return <LoginPage />;
+
+    case 'dashboard':
+      return <DashboardPage />;
+
+    case 'research':
+      return <ResearchLoadingPage company={route.company ?? ''} />;
+
+    case 'report':
+      return (
+        <ReportPage
+          company={route.company}
+          reportId={route.reportId}
+        />
+      );
+
+    case 'history':
+      return <HistoryPage />;
+
+    case 'watchlist':
+      return <WatchlistPage />;
+
+    default:
+      return <LandingPage />;
+  }
+}
+
+function App() {
   return (
-    <QueryClientProvider client={queryClient}>
-      <BrowserRouter>
-        <Suspense fallback={<FullPageLoader />}>
-          <Routes>
-            <Route
-              path="/login"
-              element={
-                <PublicOnlyRoute>
-                  <LoginPage />
-                </PublicOnlyRoute>
-              }
-            />
-            <Route
-              element={
-                <ProtectedRoute>
-                  <DashboardLayout />
-                </ProtectedRoute>
-              }
-            >
-              <Route path="/dashboard" element={<DashboardPage />} />
-              <Route path="/search" element={<SearchPage />} />
-              <Route path="/watchlist" element={<WatchlistPage />} />
-              <Route path="/chat" element={<ChatPage />} />
-              <Route path="/research/:ticker" element={<ResearchPage />} />
-              <Route path="/analytics" element={<AnalyticsPage />} />
-              <Route path="/risk" element={<RiskPage />} />
-              <Route path="/news" element={<NewsPage />} />
-              <Route path="/memo" element={<MemoPage />} />
-              <Route path="/settings" element={<SettingsPage />} />
-              <Route path="/profile" element={<ProfilePage />} />
-              <Route path="/notifications" element={<NotificationsPage />} />
-            </Route>
-            <Route path="/" element={<ProtectedRoute><DashboardLayout /></ProtectedRoute>} />
-          </Routes>
-        </Suspense>
-        <Toaster />
-      </BrowserRouter>
-    </QueryClientProvider>
+    <AuthProvider>
+      <RouterProvider>
+        <AppRoutes />
+      </RouterProvider>
+    </AuthProvider>
   );
 }
+
+export default App;
