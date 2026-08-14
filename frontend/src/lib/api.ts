@@ -76,6 +76,24 @@ export function login(payload: { email: string; password: string }) {
   });
 }
 
+export function forgotPassword(payload: { email: string }) {
+  return request<{ message: string }>('/auth/forgot-password', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function resetPassword(payload: {
+  token: string;
+  password: string;
+  confirmPassword: string;
+}) {
+  return request<{ message: string }>('/auth/reset-password', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
 export function refresh() {
   return request<AuthResponse>('/auth/refresh', {
     method: 'POST',

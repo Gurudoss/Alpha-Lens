@@ -56,6 +56,12 @@ export const config = {
       process.env.ACCOUNT_LOCK_MINUTES,
       15
     ),
+
+  passwordResetTokenExpiresMinutes:
+    parseInteger(
+      process.env.PASSWORD_RESET_TOKEN_EXPIRES_MINUTES,
+      15
+    ),
 };
 
 export function assertRequiredConfig() {

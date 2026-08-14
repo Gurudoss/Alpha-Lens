@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { RouterProvider, useRouter } from '@/lib/router';
-
+import { ResetPasswordPage } from '@/pages/ResetPasswordPage';
 import { LandingPage } from '@/pages/LandingPage';
 import { SignupPage } from '@/pages/SignupPage';
 import { LoginPage } from '@/pages/LoginPage';
@@ -50,6 +50,9 @@ function AppRoutes() {
 
     case 'login':
       return <LoginPage />;
+    
+    case 'reset-password':
+      return <ResetPasswordPage token={route.token} />;
 
     case 'dashboard':
       return <DashboardPage />;

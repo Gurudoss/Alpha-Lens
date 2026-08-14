@@ -95,4 +95,63 @@ export class AuthRepository {
       [revokedAt, tokenHash]
     );
   }
+  async invalidateExistingPasswordResetTokens({ userId, usedAt }) {
+    await this.pool.query(
+      `UPDATE password_reset_tokens
+      SET used_at = $1
+      WHERE user_id = $2
+        AND used_at IS NULL`,
+      [usedAt, userId]
+    );
+  }
+  async createPasswordResetToken({ userId, tokenHash, expiresAt }) {
+    const result = await this.pool.query(
+      `INSERT INTO password_reset_tokens (user_id, token_hash, expires_at)
+       VALUES ($1, $2, $3)
+       RETURNING id, user_id, token_hash, expires_at, used_at, created_at`,
+      [userId, tokenHash, expiresAt]
+    );
+    return result.rows[0];
+  }
+
+  async findPasswordResetTokenByHash(tokenHash) {
+    const result = await this.pool.query(
+      `SELECT id, user_id, token_hash, expires_at, used_at, created_at
+       FROM password_reset_tokens
+       WHERE token_hash = $1
+       LIMIT 1`,
+      [tokenHash]
+    );
+    return result.rows[0] ?? null;
+  }
+
+  async markPasswordResetTokenUsed({ tokenId, usedAt }) {
+    await this.pool.query(
+      `UPDATE password_reset_tokens
+       SET used_at = $1
+       WHERE id = $2 AND used_at IS NULL`,
+      [usedAt, tokenId]
+    );
+  }
+
+  async updateUserPasswordAndUnlock({ userId, passwordHash }) {
+    await this.pool.query(
+      `UPDATE users
+       SET password_hash = $1,
+           failed_login_attempts = 0,
+           locked_until = NULL,
+           updated_at = NOW()
+       WHERE id = $2`,
+      [passwordHash, userId]
+    );
+  }
+
+  async revokeAllRefreshSessionsForUser({ userId, revokedAt }) {
+    await this.pool.query(
+      `UPDATE auth_refresh_tokens
+       SET revoked_at = $1
+       WHERE user_id = $2 AND revoked_at IS NULL`,
+      [revokedAt, userId]
+    );
+  }
 }

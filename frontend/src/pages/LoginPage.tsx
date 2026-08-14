@@ -4,6 +4,7 @@ import { Logo } from '@/components/Logo';
 import { useAuth } from '@/lib/auth';
 import { isValidEmail } from '@/lib/passwordPolicy';
 import { useRouter } from '@/lib/router';
+import { forgotPassword } from '@/lib/api';
 
 export function LoginPage() {
   const { navigate } = useRouter();
@@ -13,6 +14,7 @@ export function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [forgotLoading, setForgotLoading] = useState(false);
   const [forgot, setForgot] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -45,15 +47,36 @@ export function LoginPage() {
   setError('Google login is disabled in local demo mode.');
 };
 
- const handleForgot = () => {
-  if (!email) {
-    setError('Enter your email above first.');
-    return;
-  }
+  const handleForgot = async () => {
+    setError('');
+    setForgot(false);
 
-  setError('');
-  setForgot(true);
-};
+    if (!email) {
+      setError('Enter your email above first.');
+      return;
+    }
+
+    if (!isValidEmail(email)) {
+      setError('Please enter a valid email address.');
+      return;
+    }
+
+    setForgotLoading(true);
+
+    try {
+      await forgotPassword({ email });
+      setForgot(true);
+    } catch (err) {
+      const message =
+        err instanceof Error
+          ? err.message
+          : 'Unable to send reset link. Please try again.';
+
+      setError(message);
+    } finally {
+      setForgotLoading(false);
+    }
+  };
 
   return (
     <div className="flex min-h-screen flex-col bg-ink-50">
@@ -84,7 +107,9 @@ export function LoginPage() {
 
             {forgot && (
               <div className="flex items-start gap-2 rounded-xl border border-accent-500/30 bg-accent-500/5 px-3.5 py-3 text-sm text-accent-600">
-                <span>Reset link sent. Check your inbox.</span>
+                <span>
+  If an account exists with this email, a reset link has been sent. Check your inbox.
+</span>
               </div>
             )}
 
@@ -143,9 +168,10 @@ export function LoginPage() {
               <button
                 type="button"
                 onClick={handleForgot}
-                className="text-ink-500 hover:text-ink-900 hover:underline"
+                disabled={forgotLoading}
+                className="text-ink-500 hover:text-ink-900 hover:underline disabled:opacity-60"
               >
-                Forgot password?
+                {forgotLoading ? 'Sending...' : 'Forgot password?'}
               </button>
               <button
                 type="button"

@@ -11,13 +11,20 @@ import {
   UnauthorizedError,
   ValidationError,
 } from './services/authService.js';
+import { createEmailService } from './services/emailService.js';
 import { requireAccessToken } from './middleware/authMiddleware.js';
 import { clearRefreshTokenCookie, setRefreshTokenCookie } from './utils/tokens.js';
 
 export function createApp({ pool }) {
   const app = express();
   const repository = new AuthRepository(pool);
-  const service = new AuthService({ repository, config });
+  const emailService = createEmailService();
+
+  const service = new AuthService({
+    repository,
+    config,
+    emailService,
+  });
 
   app.use(
     cors({
@@ -93,7 +100,30 @@ export function createApp({ pool }) {
       return next(error);
     }
   });
+  app.post('/auth/forgot-password', async (request, response, next) => {
+    try {
+      const result = await service.forgotPassword({
+        email: request.body.email,
+      });
 
+      return response.status(200).json(result);
+    } catch (error) {
+      return next(error);
+    }
+  });
+  app.post('/auth/reset-password', async (request, response, next) => {
+    try {
+      const result = await service.resetPassword({
+        token: request.body.token,
+        password: request.body.password,
+        confirmPassword: request.body.confirmPassword,
+      });
+
+      return response.status(200).json(result);
+    } catch (error) {
+      return next(error);
+    }
+  });
   app.get('/auth/me', requireAccessToken, async (request, response) => {
     return response.status(200).json({
       user: {

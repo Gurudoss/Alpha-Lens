@@ -1,4 +1,5 @@
 import bcrypt from 'bcryptjs';
+import crypto from 'node:crypto';
 import {
   createAccessToken,
   generateRefreshTokenValue,
@@ -48,9 +49,14 @@ export class LockedError extends AuthError {
 const DUMMY_PASSWORD_HASH = '$2b$12$MCR7IKr2DzM6M.GwYVvH5.FvwbxL1sABSEw5ppf95f0wV0YwQmbYS';
 
 export class AuthService {
-  constructor({ repository, config, nowProvider = () => new Date() }) {
+  constructor({ repository, config, emailService, nowProvider = () => new Date() }) {
     this.repository = repository;
     this.config = config;
+    this.emailService =
+      emailService ??
+      {
+        sendPasswordResetEmail: async () => {},
+      };
     this.nowProvider = nowProvider;
   }
 
@@ -78,6 +84,101 @@ export class AuthService {
     }
 
     return normalizedEmail;
+  }
+
+  hashPasswordResetToken(token) {
+    return crypto.createHash('sha256').update(token).digest('hex');
+  }
+
+  async forgotPassword({ email }) {
+    const normalizedEmail = this.normalizeEmail(email);
+    const genericMessage = 'If an account exists with this email, a reset link has been sent.';
+
+    if (!isValidEmail(normalizedEmail)) {
+      return { message: genericMessage };
+    }
+
+    const user = await this.repository.findUserByEmail(normalizedEmail);
+    if (!user) {
+      return { message: genericMessage };
+    }
+
+    const rawToken = crypto.randomBytes(32).toString('hex');
+    const tokenHash = this.hashPasswordResetToken(rawToken);
+    const now = this.nowProvider();
+    const expiresAt = new Date(
+      now.getTime() + this.config.passwordResetTokenExpiresMinutes * 60 * 1000
+    );
+
+    await this.repository.invalidateExistingPasswordResetTokens({
+      userId: user.id,
+      usedAt: now,
+    });
+
+    await this.repository.createPasswordResetToken({
+      userId: user.id,
+      tokenHash,
+      expiresAt,
+    });
+
+    const resetUrl = `${this.config.frontendOrigin}/reset-password?token=${encodeURIComponent(rawToken)}`;
+    await this.emailService.sendPasswordResetEmail({
+      to: user.email,
+      resetUrl,
+    });
+
+    return { message: genericMessage };
+  }
+
+  async resetPassword({ token, password, confirmPassword }) {
+    if (!token) {
+      throw new ValidationError('Invalid or expired reset token.');
+    }
+
+    if (!password) {
+      throw new ValidationError('Password is required.');
+    }
+
+    if (password !== confirmPassword) {
+      throw new ValidationError('Passwords do not match.');
+    }
+
+    if (!isStrongPassword(password)) {
+      throw new ValidationError(getPasswordRequirementMessage());
+    }
+
+    const tokenHash = this.hashPasswordResetToken(String(token));
+    const resetToken = await this.repository.findPasswordResetTokenByHash(tokenHash);
+    const now = this.nowProvider();
+
+    if (
+      !resetToken ||
+      resetToken.used_at ||
+      new Date(resetToken.expires_at) <= now
+    ) {
+      throw new ValidationError('Invalid or expired reset token.');
+    }
+
+    const passwordHash = await bcrypt.hash(password, this.config.bcryptRounds);
+
+    await this.repository.updateUserPasswordAndUnlock({
+      userId: resetToken.user_id,
+      passwordHash,
+    });
+
+    await this.repository.markPasswordResetTokenUsed({
+      tokenId: resetToken.id,
+      usedAt: now,
+    });
+
+    await this.repository.revokeAllRefreshSessionsForUser({
+      userId: resetToken.user_id,
+      revokedAt: now,
+    });
+
+    return {
+      message: 'Password reset successful.',
+    };
   }
 
   async signup({ email, password, confirmPassword }) {
