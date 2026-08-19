@@ -1,5 +1,13 @@
 package com.investmentai.auth.service;
 
+import com.investmentai.auth.dto.request.ForgotPasswordRequest;
+import com.investmentai.auth.dto.request.ResetPasswordRequest;
+import com.investmentai.auth.entity.PasswordResetToken;
+import com.investmentai.auth.repository.PasswordResetTokenRepository;
+
+import java.security.SecureRandom;
+import java.util.Base64;
+
 import com.investmentai.auth.config.AuthProperties;
 import com.investmentai.auth.dto.request.LoginRequest;
 import com.investmentai.auth.dto.request.SignupRequest;
@@ -39,6 +47,7 @@ public class AuthService {
     private final JwtService jwtService;
     private final AuthProperties authProperties;
     private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
+    private final PasswordResetTokenRepository passwordResetTokenRepository;
 
     @Transactional
     public SignupResponse signup(SignupRequest request) {
@@ -65,6 +74,106 @@ public class AuthService {
 
         return SignupResponse.builder()
                 .message("User created successfully.")
+                .build();
+    }
+    @Transactional
+    public MessageResponse forgotPassword(ForgotPasswordRequest request) {
+
+        String email = normalizeEmail(request.getEmail());
+
+        User user = userRepository.findByEmailIgnoreCase(email).orElse(null);
+
+        /*
+        * Always return the same message whether the account exists or not.
+        * This prevents email enumeration.
+        */
+        if (user == null) {
+            return MessageResponse.builder()
+                    .message("If an account exists with this email, a reset link has been sent.")
+                    .build();
+        }
+
+        // Remove older reset tokens for this user.
+        passwordResetTokenRepository.deleteByUserId(user.getId());
+
+        // Generate a secure random token.
+        byte[] randomBytes = new byte[32];
+        new SecureRandom().nextBytes(randomBytes);
+
+        String rawToken = Base64.getUrlEncoder()
+                .withoutPadding()
+                .encodeToString(randomBytes);
+
+        // Store only the hash in the database.
+        PasswordResetToken resetToken = PasswordResetToken.builder()
+                .user(user)
+                .tokenHash(hashToken(rawToken))
+                .expiresAt(LocalDateTime.now().plusMinutes(15))
+                .used(false)
+                .build();
+
+        passwordResetTokenRepository.save(resetToken);
+
+        /*
+        * Temporary development output.
+        * We'll replace this with your actual email service next.
+        */
+        String resetUrl = "http://localhost:5173/reset-password?token=" + rawToken;
+
+        System.out.println("==========================================");
+        System.out.println("PASSWORD RESET LINK");
+        System.out.println("Email: " + user.getEmail());
+        System.out.println(resetUrl);
+        System.out.println("==========================================");
+
+        return MessageResponse.builder()
+                .message("If an account exists with this email, a reset link has been sent.")
+                .build();
+    }
+
+    @Transactional
+    public MessageResponse resetPassword(ResetPasswordRequest request) {
+
+        if (!request.getPassword().equals(request.getConfirmPassword())) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Passwords do not match."
+            );
+        }
+
+        PasswordResetToken resetToken =
+                passwordResetTokenRepository
+                        .findByTokenHash(hashToken(request.getToken()))
+                        .orElseThrow(() ->
+                                new ResponseStatusException(
+                                        HttpStatus.BAD_REQUEST,
+                                        "Invalid or expired reset token."
+                                )
+                        );
+
+        if (!resetToken.isValid()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Invalid or expired reset token."
+            );
+        }
+
+        User user = resetToken.getUser();
+
+        user.setPasswordHash(
+                passwordEncoder.encode(request.getPassword())
+        );
+
+        user.setFailedLoginAttempts(0);
+        user.setLockedUntil(null);
+
+        userRepository.save(user);
+
+        resetToken.setUsed(true);
+        passwordResetTokenRepository.save(resetToken);
+
+        return MessageResponse.builder()
+                .message("Password reset successfully.")
                 .build();
     }
 
