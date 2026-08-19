@@ -50,6 +50,7 @@ public class AuthService {
     private final AuthProperties authProperties;
     private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
     private final PasswordResetTokenRepository passwordResetTokenRepository;
+    private final EmailService emailService;
 
     @Transactional
     public SignupResponse signup(SignupRequest request) {
@@ -122,11 +123,15 @@ public class AuthService {
         */
         String resetUrl = "http://localhost:5173/reset-password?token=" + rawToken;
 
-        System.out.println("==========================================");
-        System.out.println("PASSWORD RESET LINK");
-        System.out.println("Email: " + user.getEmail());
-        System.out.println(resetUrl);
-        System.out.println("==========================================");
+        try {
+            emailService.sendPasswordResetEmail(
+                    user.getEmail(),
+                    resetUrl
+            );
+        } catch (Exception ex) {
+            System.err.println("Failed to send password reset email.");
+            ex.printStackTrace();
+        }
 
         return MessageResponse.builder()
                 .message("If an account exists with this email, a reset link has been sent.")
