@@ -7,6 +7,8 @@ import com.investmentai.auth.repository.PasswordResetTokenRepository;
 
 import java.security.SecureRandom;
 import java.util.Base64;
+import com.investmentai.auth.dto.request.ForgotPasswordRequest;
+import com.investmentai.auth.dto.request.ResetPasswordRequest;
 
 import com.investmentai.auth.config.AuthProperties;
 import com.investmentai.auth.dto.request.LoginRequest;

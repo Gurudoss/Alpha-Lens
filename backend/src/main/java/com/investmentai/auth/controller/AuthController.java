@@ -1,6 +1,8 @@
 package com.investmentai.auth.controller;
 
+import com.investmentai.auth.dto.request.ForgotPasswordRequest;
 import com.investmentai.auth.dto.request.LoginRequest;
+import com.investmentai.auth.dto.request.ResetPasswordRequest;
 import com.investmentai.auth.dto.request.SignupRequest;
 import com.investmentai.auth.dto.response.AuthResponse;
 import com.investmentai.auth.dto.response.MessageResponse;
@@ -27,6 +29,24 @@ public class AuthController {
     @PostMapping("/signup")
     public ResponseEntity<SignupResponse> signup(@Valid @RequestBody SignupRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(authService.signup(request));
+    }
+
+    @PostMapping("/forgot-password")
+    public ResponseEntity<MessageResponse> forgotPassword(
+            @Valid @RequestBody ForgotPasswordRequest request) {
+
+        return ResponseEntity.ok(
+                authService.forgotPassword(request)
+        );
+    }
+
+    @PostMapping("/reset-password")
+    public ResponseEntity<MessageResponse> resetPassword(
+            @Valid @RequestBody ResetPasswordRequest request) {
+
+        return ResponseEntity.ok(
+                authService.resetPassword(request)
+        );
     }
 
     @PostMapping("/login")
