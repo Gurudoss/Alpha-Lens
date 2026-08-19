@@ -5,7 +5,7 @@ import com.investmentai.ai.exception.AIValidationException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
-@Component
+@Component("aiProviderTokenValidator")
 @RequiredArgsConstructor
 public class TokenValidator {
 
