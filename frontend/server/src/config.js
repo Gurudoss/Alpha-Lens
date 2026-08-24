@@ -10,7 +10,7 @@ dotenv.config({
   path: path.resolve(__dirname, "../.env"),
 });
 
-const DEFAULT_PORT = 4000;
+const DEFAULT_PORT = 8080;
 const DEFAULT_FRONTEND_ORIGIN = "http://localhost:5173";
 
 function parseInteger(value, fallback) {
