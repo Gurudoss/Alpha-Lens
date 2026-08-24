@@ -115,6 +115,63 @@ export function getMe(accessToken: string) {
   });
 }
 
+export interface CompanyAnalysisRequest {
+  symbol: string;
+  companyName?: string;
+  exchange?: string;
+  country?: string;
+  analysisType?: string;
+  includeFinancials: boolean;
+  includeNews: boolean;
+  includeRisk: boolean;
+  includeCompetitors: boolean;
+  financialYears?: number;
+  model?: string;
+  provider?: string;
+}
+
+export interface CompanyAnalysisResponse {
+  symbol: string;
+  companyName: string;
+  exchange: string;
+  sector: string;
+  industry: string;
+  marketCap: string;
+  summary: string;
+  financialAnalysis: string;
+  newsAnalysis: string;
+  riskAnalysis: string;
+  opportunityAnalysis: string;
+  recommendation: string;
+  confidenceScore: number;
+
+  strengths: string[];
+  weaknesses: string[];
+  opportunities: string[];
+  risks: string[];
+
+  provider: string;
+  model: string;
+
+  promptTokens?: number;
+  completionTokens?: number;
+  totalTokens?: number;
+  responseTime?: number;
+  generatedAt?: string;
+}
+
+export function analyzeCompany(
+  payload: CompanyAnalysisRequest
+) {
+  return request<CompanyAnalysisResponse>(
+    '/api/v1/ai/company/analysis',
+    {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }
+  );
+}
+
 export function getApiBaseUrl(): string {
   return API_BASE_URL;
 }

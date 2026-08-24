@@ -1,3 +1,5 @@
+import type { CompanyAnalysisResponse } from './api';
+
 export interface Source {
   name: string;
   date: string;
@@ -662,3 +664,94 @@ export const researchSteps = [
   'Reviewing important news',
   'Preparing your research',
 ];
+
+export function mapCompanyAnalysisToResearchReport(
+  response: CompanyAnalysisResponse
+): ResearchReport {
+  return {
+    companyName:
+      response.companyName || response.symbol,
+
+    ticker:
+      response.symbol,
+
+    completedDate:
+      response.generatedAt
+        ? new Date(response.generatedAt).toLocaleDateString()
+        : new Date().toLocaleDateString(),
+
+    company: {
+      description:
+        response.summary || 'No company summary available.',
+
+      industry:
+        response.industry || 'Not available',
+
+      products: [],
+
+      competitors: [],
+
+      keyInfo: [
+        response.sector
+          ? `Sector: ${response.sector}`
+          : '',
+        response.exchange
+          ? `Exchange: ${response.exchange}`
+          : '',
+        response.marketCap
+          ? `Market Cap: ${response.marketCap}`
+          : '',
+      ].filter(Boolean),
+    },
+
+    financials: {
+      headline: response.financialAnalysis
+        ? [
+            {
+              label: 'Financial Analysis',
+              value: response.financialAnalysis,
+            },
+          ]
+        : [],
+
+      details: [],
+    },
+
+    news: response.newsAnalysis
+      ? [
+          {
+            headline: 'AI News Analysis',
+            source: response.provider || 'AI Analysis',
+            date: response.generatedAt
+              ? new Date(response.generatedAt).toLocaleDateString()
+              : new Date().toLocaleDateString(),
+            summary: response.newsAnalysis,
+            category: 'announcement',
+          },
+        ]
+      : [],
+
+    summary: {
+      strengths:
+        response.strengths || [],
+
+      financialObservations:
+        response.financialAnalysis
+          ? [response.financialAnalysis]
+          : [],
+
+      recentDevelopments:
+        response.newsAnalysis
+          ? [response.newsAnalysis]
+          : [],
+
+      risks:
+        response.risks || [],
+
+      furtherResearch:
+        response.opportunities || [],
+    },
+
+    sources: [],
+  };
+}
